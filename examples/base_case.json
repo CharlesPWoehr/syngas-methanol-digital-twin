@@ -1,0 +1,1 @@
+{"catalyst_activity":1.0,"catalyst_kg":50000.0,"composition":{"CH4":0.02,"CO":0.24,"CO2":0.06,"H2":0.67,"N2":0.01},"coolant_temperature_c":225.0,"cooling_w_per_kg_k":18.0,"fresh_feed_kmol_h":2500.0,"inlet_temperature_c":230.0,"methanol_recovery":0.98,"pressure_bar":75.0,"purge_fraction":0.04,"water_recovery":0.95}
