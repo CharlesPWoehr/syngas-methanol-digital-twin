@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Syngas-to-Methanol Digital Twin"
+type: software
+authors:
+  - family-names: Woehr
+    given-names: Charles
+repository-code: "https://github.com/CharlesPWoehr/syngas-methanol-digital-twin"
+url: "https://charlespwoehr.github.io/syngas-methanol-digital-twin/"
+license: MIT
+version: 1.0.0
+date-released: 2026-12-22
+abstract: "Kinetic reactor, recycle-loop, optimization, sensitivity, and uncertainty model for syngas-to-methanol synthesis."
+keywords:
+  - chemical engineering
+  - methanol synthesis
+  - process simulation
+  - reaction engineering
+  - optimization
+  - digital twin
