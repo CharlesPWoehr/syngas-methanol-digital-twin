@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syngas-to-Methanol Digital Twin | Charles Woehr</title>
+  <meta name="description" content="Interactive kinetic reactor and recycle-loop model for syngas-to-methanol synthesis, with optimization, sensitivity, and process-safety constraints.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <nav aria-label="Primary">
+      <a class="brand" href="./">CH₃OH<span>LOOP</span></a>
+      <div class="nav-links">
+        <a href="#simulator">Simulator</a>
+        <a href="#optimizer">Optimizer</a>
+        <a href="#methods">Methods</a>
+        <a href="https://github.com/CharlesPWoehr/syngas-methanol-digital-twin">GitHub</a>
+      </div>
+    </nav>
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow">Chemical process systems · Reaction engineering · Optimization</p>
+        <h1>Syngas-to-methanol digital twin</h1>
+        <p class="lede">A kinetic reactor and recycle-loop model that connects feed composition, catalyst inventory, purge policy, hot-spot risk, carbon efficiency, and methanol production.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#simulator">Run the loop</a>
+          <a class="button" href="https://github.com/CharlesPWoehr/syngas-methanol-digital-twin">View source</a>
+        </div>
+      </div>
+      <aside class="hero-card" aria-label="Model summary">
+        <p class="card-label">Inside the model</p>
+        <ul>
+          <li>Vanden Bussche–Froment kinetics</li>
+          <li>Cooled plug-flow energy balance</li>
+          <li>Recycle, purge &amp; inert accumulation</li>
+          <li>Equilibrium approach &amp; atom balances</li>
+          <li>Constrained operating-point search</li>
+        </ul>
+      </aside>
+    </div>
+  </header>
+
+  <main>
+    <section id="simulator" class="section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Interactive simulator</p>
+          <h2>Operate the synthesis loop</h2>
+        </div>
+        <p>Change the feed and operating policy. The browser recalculates the reactor profile and converged recycle loop locally; the Python package is the authoritative implementation.</p>
+      </div>
+
+      <div class="simulator-grid">
+        <form class="panel controls" id="controls">
+          <div class="panel-heading">
+            <h3>Operating case</h3>
+            <select id="preset" aria-label="Scenario preset">
+              <option value="industrial">Industrial base case</option>
+              <option value="original">CHE 210 original feed</option>
+              <option value="highH2">CHE 210 high-H₂ feed</option>
+              <option value="highCO">CHE 210 high-CO feed</option>
+              <option value="green">CO₂-rich green methanol</option>
+              <option value="hydrogen">Hydrogen-rich syngas</option>
+            </select>
+          </div>
+
+          <fieldset>
+            <legend>Fresh syngas composition</legend>
+            <label>H₂ <output id="h2Out"></output><input id="h2" type="range" min="45" max="82" step="0.5" value="67"></label>
+            <label>CO <output id="coOut"></output><input id="co" type="range" min="2" max="45" step="0.5" value="24"></label>
+            <label>CO₂ <output id="co2Out"></output><input id="co2" type="range" min="0" max="28" step="0.5" value="6"></label>
+            <label>Inerts (CH₄ + N₂) <output id="inertOut"></output><input id="inert" type="range" min="0" max="12" step="0.5" value="3"></label>
+            <p class="note" id="compositionNote"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Reactor &amp; loop policy</legend>
+            <label>Pressure <output id="pressureOut"></output><input id="pressure" type="range" min="50" max="100" step="1" value="75"></label>
+            <label>Reactor inlet <output id="inletOut"></output><input id="inlet" type="range" min="210" max="280" step="1" value="230"></label>
+            <label>Coolant <output id="coolantOut"></output><input id="coolant" type="range" min="200" max="280" step="1" value="225"></label>
+            <label>Catalyst inventory <output id="catalystOut"></output><input id="catalyst" type="range" min="15" max="90" step="1" value="50"></label>
+            <label>Purge fraction <output id="purgeOut"></output><input id="purge" type="range" min="0.5" max="14" step="0.1" value="4"></label>
+            <label>Catalyst activity <output id="activityOut"></output><input id="activity" type="range" min="55" max="125" step="1" value="100"></label>
+          </fieldset>
+
+          <div class="control-actions">
+            <button type="button" class="button primary" id="optimizeButton">Find better operating point</button>
+            <button type="button" class="button" id="downloadButton">Download case JSON</button>
+          </div>
+          <p class="note" id="optimizerNote">Optimizer searches temperature, pressure, purge, and catalyst inventory while penalizing hot spots above 295 °C.</p>
+        </form>
+
+        <div class="results">
+          <div class="kpi-grid" aria-live="polite">
+            <article class="kpi featured"><span>Methanol production</span><strong id="kpiProduction">—</strong><small>tonnes/day</small></article>
+            <article class="kpi"><span>Carbon efficiency</span><strong id="kpiCarbon">—</strong><small>fresh CO + CO₂ to product</small></article>
+            <article class="kpi"><span>Hot spot</span><strong id="kpiHotspot">—</strong><small id="hotspotNote">catalyst temperature</small></article>
+            <article class="kpi"><span>Recycle ratio</span><strong id="kpiRecycle">—</strong><small>recycle / fresh feed</small></article>
+            <article class="kpi"><span>Per-pass COₓ conversion</span><strong id="kpiPerPass">—</strong><small>reactor inlet to outlet</small></article>
+            <article class="kpi"><span>Approach to equilibrium</span><strong id="kpiApproach">—</strong><small>methanol formed vs. ceiling</small></article>
+          </div>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <h3>Synthesis loop</h3>
+              <span class="status" id="loopStatus">Converged</span>
+            </div>
+            <div class="pfd" role="img" aria-label="Process flow diagram from fresh syngas through compressor, reactor, separator, purge, and recycle">
+              <div class="unit"><small>Fresh syngas</small><strong id="pfdFresh">—</strong><span>kmol/h</span></div><div class="arrow">→</div>
+              <div class="unit"><small>Reactor feed</small><strong id="pfdInlet">—</strong><span>kmol/h</span></div><div class="arrow">→</div>
+              <div class="unit reactor"><small>Cooled reactor</small><strong id="pfdOutletMeoh">—</strong><span>mol% CH₃OH out</span></div><div class="arrow">→</div>
+              <div class="unit"><small>Separator</small><strong id="pfdProduct">—</strong><span>kmol/h crude</span></div>
+              <div class="loop-line"><span>Recycle <strong id="pfdRecycle">—</strong> kmol/h</span><span>Purge <strong id="pfdPurge">—</strong> kmol/h</span></div>
+            </div>
+            <div class="stream-table-wrap">
+              <table>
+                <thead><tr><th>Stream</th><th>Total</th><th>H₂</th><th>CO</th><th>CO₂</th><th>CH₃OH</th><th>H₂O</th><th>Inerts</th></tr></thead>
+                <tbody id="streamTable"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <div class="chart-grid">
+            <article class="panel">
+              <div class="panel-heading"><h3>Reactor temperature profile</h3><span>°C vs. catalyst</span></div>
+              <canvas id="temperatureChart" width="720" height="360" aria-label="Reactor temperature profile chart"></canvas>
+            </article>
+            <article class="panel">
+              <div class="panel-heading"><h3>Purge-policy tradeoff</h3><span>production vs. purge</span></div>
+              <canvas id="purgeChart" width="720" height="360" aria-label="Methanol production versus purge fraction chart"></canvas>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="optimizer" class="section split">
+      <div>
+        <p class="eyebrow">Decision layer</p>
+        <h2>Not just a simulator—a design tradeoff tool</h2>
+        <p>The Python package adds Latin-hypercube optimization, Pareto screening, one-at-a-time sensitivity elasticities, and Monte Carlo uncertainty propagation. That makes it possible to ask better questions than “what happens if I turn this knob?”</p>
+      </div>
+      <div class="feature-list">
+        <article><strong>Production vs. catalyst</strong><p>Find where additional inventory stops buying meaningful conversion.</p></article>
+        <article><strong>Carbon efficiency vs. purge</strong><p>Balance inert rejection against losing unconverted CO and CO₂.</p></article>
+        <article><strong>Rate vs. equilibrium</strong><p>Separate kinetic limitation from the thermodynamic ceiling.</p></article>
+        <article><strong>Output vs. hot-spot margin</strong><p>Keep the operating point away from catalyst-sintering territory.</p></article>
+      </div>
+    </section>
+
+    <section id="methods" class="section methods">
+      <p class="eyebrow">Methods &amp; limits</p>
+      <h2>Transparent assumptions</h2>
+      <div class="methods-grid">
+        <article><h3>Chemistry</h3><p>CO₂ hydrogenation and reverse water-gas shift are the two independent reactions. CO conversion emerges through the coupled shift equilibrium and kinetics.</p></article>
+        <article><h3>Reactor</h3><p>One-dimensional plug flow over catalyst mass with temperature-dependent heat capacities, reaction enthalpies, and a lumped cooling coefficient.</p></article>
+        <article><h3>Loop</h3><p>Fresh feed mixes with recycle; methanol and water are recovered imperfectly; separator gas splits into purge and recycle until the tear stream converges.</p></article>
+        <article><h3>Not included</h3><p>Pressure drop, intraparticle diffusion, catalyst deactivation, detailed VLE, distillation, compressor curves, and mechanical design. Results are for learning and screening—not plant design.</p></article>
+      </div>
+      <p class="credit">Built by <a href="https://charlespwoehr.github.io/">Charles Woehr</a>, Penn State chemical engineering. Model documentation, tests, references, and reproducible CLI commands are in the <a href="https://github.com/CharlesPWoehr/syngas-methanol-digital-twin">GitHub repository</a>.</p>
+    </section>
+  </main>
+
+  <footer>Syngas-to-Methanol Digital Twin · Educational process model · MIT License</footer>
+  <script src="app.js"></script>
+</body>
+</html>
